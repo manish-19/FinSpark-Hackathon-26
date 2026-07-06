@@ -18,11 +18,16 @@ export const api = {
       body: JSON.stringify({ url, label }),
     }).then(j),
   detachSite: (id) => fetch(`${BASE}/sites/${id}`, { method: "DELETE" }).then(j),
-  startScan: (url, label) =>
+  startScan: (url, label, opts = {}) =>
     fetch(`${BASE}/scans`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, label }),
+      body: JSON.stringify({
+        url,
+        label,
+        mode: opts.mode || "passive",
+        authorized: !!opts.authorized,
+      }),
     }).then(j),
   getScan: (id) => fetch(`${BASE}/scans/${id}`).then(j),
   redTeam: (id) => fetch(`${BASE}/scans/${id}/redteam`).then(j),

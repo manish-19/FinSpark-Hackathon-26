@@ -8,16 +8,20 @@ function AttachBar({ onAttached }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [mode, setMode] = useState("passive");
+  const [authorized, setAuthorized] = useState(false);
   const nav = useNavigate();
+
+  const activeReady = mode === "passive" || authorized;
 
   async function submit(e) {
     e.preventDefault();
-    if (!url.trim()) return;
+    if (!url.trim() || !activeReady) return;
     setBusy(true);
     setErr("");
     try {
       const site = await api.attachSite(url.trim());
-      const scan = await api.startScan(site.url, site.id);
+      const scan = await api.startScan(site.url, site.id, { mode, authorized });
       onAttached?.();
       nav(`/scan/${scan.id}`);
     } catch (e) {
@@ -28,18 +32,74 @@ function AttachBar({ onAttached }) {
   }
 
   return (
-    <form onSubmit={submit} className="card p-1.5 flex items-center gap-2 shadow-glow">
-      <span className="pl-3 pr-1 text-crimson font-mono text-sm">https://</span>
-      <input
-        value={url}
-        onChange={(e) => setUrl(e.target.value)}
-        placeholder="attach a company website to safeguard…"
-        className="flex-1 bg-transparent outline-none py-2.5 font-mono text-sm text-ink placeholder:text-mute"
-      />
-      <button className="btn-primary" disabled={busy}>
-        {busy ? "Deploying…" : "Attach & Scan"}
-      </button>
-    </form>
+    <div className="space-y-3">
+      <form onSubmit={submit} className="card p-1.5 flex items-center gap-2 shadow-glow">
+        <span className="pl-3 pr-1 text-crimson font-mono text-sm">https://</span>
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="attach a company website to safeguard…"
+          className="flex-1 bg-transparent outline-none py-2.5 font-mono text-sm text-ink placeholder:text-mute"
+        />
+        <button className="btn-primary" disabled={busy || !activeReady}>
+          {busy ? "Deploying…" : mode === "active" ? "Attach & Attack" : "Attach & Scan"}
+        </button>
+      </form>
+
+      {/* mode selector */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-xl border border-edge overflow-hidden text-sm">
+          {[
+            ["passive", "◇ Passive", "safe recon"],
+            ["active", "⚡ Active", "intrusive"],
+          ].map(([m, label, sub]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`px-3.5 py-2 font-medium transition-colors ${
+                mode === m
+                  ? m === "active"
+                    ? "bg-crimson/15 text-crimson-soft"
+                    : "bg-neon/10 text-neon"
+                  : "text-mute hover:text-ink"
+              }`}
+              title={sub}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "active" ? (
+          <label className="flex items-center gap-2 text-xs text-mute cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={authorized}
+              onChange={(e) => setAuthorized(e.target.checked)}
+              className="accent-crimson h-4 w-4"
+            />
+            <span className={authorized ? "text-amber" : ""}>
+              I am authorized to actively test this target (owner / written permission).
+            </span>
+          </label>
+        ) : (
+          <span className="text-xs text-mute font-mono">
+            Passive mode sends only browser-like GETs — non-intrusive.
+          </span>
+        )}
+      </div>
+
+      {mode === "active" && (
+        <div className="text-[11px] font-mono text-mute/80 leading-relaxed">
+          ⚡ Active mode sends crafted, <span className="text-amber">non-destructive</span> probes
+          (reflected-XSS canaries, error-based SQLi, read-only path-traversal, open-redirect, CORS,
+          HTTP-method &amp; sensitive-file checks). Rate-limited &amp; budget-capped. Only permitted on
+          attached sites you own.
+        </div>
+      )}
+      {err && <div className="text-xs text-crimson font-mono">{err}</div>}
+    </div>
   );
 }
 

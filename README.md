@@ -23,15 +23,27 @@ can be swapped in without touching the API.
 | Layer | Status | Implementation |
 | --- | --- | --- |
 | **Passive scanner** | ✅ real | Live HTTP + TLS handshake + security-header / cookie analysis (`app/scanner.py`) |
+| **Active scanner** | ✅ real | Intrusive, authorized-only exploit probes: reflected-XSS, error-based SQLi, path-traversal, open-redirect, CORS, HTTP-methods, sensitive-file (`app/active_scan.py`) |
+| **CVE correlation** | ✅ real | Version-aware detected/potential CVEs from fingerprints (`app/cve.py`) |
+| **OWASP Top 10** | ✅ real | 2021 web + 2023 API Top 10 coverage scorecards (`app/owasp.py`, `app/apis.py`) |
 | **Causal Engine (SCM)** | ✅ real | Rule-based structural causal model: observation → condition → goal, with `do()`-interventions (`app/causal.py`) |
 | **Formal Verification** | ✅ real | **Z3 SMT solver** proves exploitability (SAT + model) and proves mitigations (UNSAT) (`app/verify.py`) |
 | **Knowledge graph** | ✅ real | Local MITRE ATT&CK technique mapping — no paid API (`app/mitre.py`) |
+| **Live threat feed** | ✅ real | CISA KEV catalog ticker, no API key (`app/threatfeed.py`) |
 | **Spiking risk scorer** | 🔌 stub | Heuristic with snnTorch-compatible contract (`app/neural.py`) |
 | **RL red-team planner** | 🔌 stub | Greedy heuristic with RLlib-compatible contract (`app/neural.py`) |
 | **Redis store** | ✅ optional | In-memory by default; uses Redis automatically if `REDIS_URL` is set (`app/store.py`) |
 
-> ⚠️ The scanner is **passive and non-intrusive** (ordinary browser-like GETs). Only
-> assess sites you are authorized to test.
+### Passive vs. Active scanning
+
+- **Passive (default)** — ordinary browser-like GETs only. Non-intrusive, safe on any reachable host.
+- **Active (intrusive)** — sends crafted probes to *confirm* vulnerabilities. Governed by three hard guardrails in `app/active_scan.py`:
+  1. **Authorization gate** — runs only when the request sets `mode:"active"` + `authorized:true` **and** the target is an *attached* site (asserted ownership). The server enforces this; it is not trusted from the client. Unauthorized active requests silently degrade to passive.
+  2. **Non-destructive techniques** — benign canary/marker payloads, error-signature matching, and read-only requests. **No** destructive payloads, **no** DoS/flooding, **no** detection-evasion.
+  3. **Bounded budget** — global request cap (60) + concurrency limit (5), so a scan can never become a hammering event.
+
+> ⚠️ **Only run active mode against systems you own or have written permission to test.**
+> Active scanning of third-party systems without authorization may be illegal.
 
 ---
 
@@ -109,7 +121,7 @@ so you only ever visit port **5173** in the browser.
 | `GET`  | `/api/sites` | List attached sites |
 | `POST` | `/api/sites` | Attach a site `{url, label?}` |
 | `DELETE` | `/api/sites/{id}` | Detach |
-| `POST` | `/api/scans` | Start an assessment `{url, label?}` → `{id}` |
+| `POST` | `/api/scans` | Start an assessment `{url, label?, mode?, authorized?}` → `{id}`. `mode:"active"` + `authorized:true` on an attached site runs intrusive probes; otherwise passive. |
 | `GET`  | `/api/scans/{id}` | Poll assessment (findings, causal graph, proofs, MITRE, **OWASP Top 10, CVEs, APIs**) |
 | `GET`  | `/api/scans/{id}/redteam` | Suggested adversary next moves |
 | `GET`  | `/api/threatfeed?limit=N` | Live "latest attacks & CVEs" feed (CISA KEV) for the UI ticker |
