@@ -1,0 +1,152 @@
+import { SeverityBadge } from "./ui.jsx";
+
+/* ---------------- OWASP Top 10 scorecard ---------------- */
+export function OwaspGrid({ items }) {
+  if (!items?.length) return null;
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      {items.map((o) => {
+        const risk = o.status === "at_risk";
+        return (
+          <div
+            key={o.id}
+            className="card p-3.5"
+            style={{
+              borderColor: risk ? "#ff2d5544" : "#39ff8822",
+              background: risk ? "rgba(255,45,85,0.05)" : undefined,
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span
+                className="font-display font-700 text-sm"
+                style={{ color: risk ? "#ff5c78" : "#39ff88" }}
+              >
+                {o.id}
+              </span>
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{
+                  background: risk ? "#ff2d55" : "#39ff88",
+                  boxShadow: `0 0 8px ${risk ? "#ff2d55" : "#39ff88"}`,
+                }}
+              />
+            </div>
+            <div className="text-xs text-ink mt-1.5 leading-snug min-h-[2.4em]">{o.name}</div>
+            <div className="text-[10px] font-mono text-mute mt-1.5">
+              {risk ? `⚠ ${o.finding_ids.length} signal(s)` : "clear"}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- CVE correlation ---------------- */
+function CveRow({ c }) {
+  const detected = c.status === "detected";
+  const sevColor =
+    c.cvss >= 9 ? "#ff2d55" : c.cvss >= 7 ? "#ff7a45" : c.cvss >= 4 ? "#ffb020" : "#00e5ff";
+  return (
+    <a
+      href={c.url}
+      target="_blank"
+      rel="noreferrer"
+      className="p-4 flex flex-wrap items-start gap-3 hover:bg-panel2/60 transition-colors"
+    >
+      <div
+        className="font-mono text-xs px-2 py-1 rounded-lg shrink-0"
+        style={{ color: sevColor, background: `${sevColor}18`, border: `1px solid ${sevColor}44` }}
+      >
+        CVSS {c.cvss.toFixed(1)}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-sm text-ink">{c.id}</span>
+          <span className="text-xs text-mute font-mono">
+            {c.product}
+            {c.version_seen ? ` ${c.version_seen}` : ""}
+          </span>
+        </div>
+        <div className="text-sm text-mute mt-0.5">{c.summary}</div>
+      </div>
+      <span
+        className="chip shrink-0"
+        style={
+          detected
+            ? { color: "#ff2d55", borderColor: "#ff2d5555", background: "#ff2d5514" }
+            : { color: "#ffb020", borderColor: "#ffb02055", background: "#ffb02014" }
+        }
+      >
+        {detected ? "● detected" : "○ potential"}
+      </span>
+    </a>
+  );
+}
+
+export function CvePanel({ cves }) {
+  if (!cves?.length) {
+    return (
+      <div className="card p-6 text-sm text-mute">
+        No CVEs correlated. Either no version-bearing components were disclosed, or the
+        disclosed versions are patched against our knowledge base.
+        <div className="text-xs font-mono text-mute/70 mt-2">
+          Note: hidden versions are reported as “potential” when a vulnerable product family
+          is present but the version cannot be confirmed.
+        </div>
+      </div>
+    );
+  }
+  return <div className="card divide-y divide-edge">{cves.map((c) => <CveRow key={c.id} c={c} />)}</div>;
+}
+
+/* ---------------- API inventory ---------------- */
+export function ApiInventory({ apis }) {
+  if (!apis?.length) {
+    return (
+      <div className="card p-6 text-sm text-mute">
+        No conventional API endpoints responded to passive discovery (probed OpenAPI/Swagger,
+        GraphQL, <span className="font-mono">/api/*</span>, and well-known descriptors).
+      </div>
+    );
+  }
+  const kindColor = { "openapi-doc": "#a855f7", graphql: "#ff2d55", rest: "#00e5ff", meta: "#8a8aa8" };
+  return (
+    <div className="space-y-3">
+      {apis.map((a) => (
+        <div key={a.path} className="card p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className="chip"
+              style={{ color: kindColor[a.kind], borderColor: `${kindColor[a.kind]}55`, background: `${kindColor[a.kind]}14` }}
+            >
+              {a.kind}
+            </span>
+            <span className="font-mono text-sm text-ink">{a.method} {a.path}</span>
+            <span className="font-mono text-xs text-mute">→ {a.status_code}</span>
+            <div className="flex gap-1 ml-auto">
+              {a.owasp_api.map((o) => (
+                <span key={o} className="chip border-volt/40 text-volt bg-volt/10 text-[10px]">
+                  {o}
+                </span>
+              ))}
+            </div>
+          </div>
+          {a.findings.length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-edge pt-3">
+              {a.findings.map((f) => (
+                <div key={f.id} className="flex items-start gap-2">
+                  <SeverityBadge sev={f.severity} />
+                  <div className="min-w-0">
+                    <div className="text-sm text-ink">{f.title}</div>
+                    <div className="text-xs text-lime/70 mt-0.5">↳ {f.remediation}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

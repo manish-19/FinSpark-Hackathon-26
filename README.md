@@ -1,0 +1,171 @@
+# CausalRed — Provable Web Attack-Surface Defense
+
+> Don't just *detect* attacks. **Prove** why they work — and prove the fix.
+
+CausalRed attaches to a company's public website, maps its live attack surface,
+builds a **causal model of *why*** each attack chain is exploitable, and then
+**machine-checks the result with the Z3 theorem prover**. Every "this is
+exploitable" verdict comes with a satisfying model; every recommended fix comes
+with a formal (UNSAT) proof that it eliminates the goal.
+
+This is the differentiator vs. LLM red-teaming tools (PyRIT, RedAGPT, Mindgard):
+they *run prompts and see what sticks*. CausalRed produces **provable attack
+chains** and **verified mitigations**.
+
+---
+
+## What actually runs (and what's a plug-in point)
+
+This is a hackathon build. The core value proposition is **fully real and
+demoable**; the heavy research-grade ML is stubbed behind clean interfaces so it
+can be swapped in without touching the API.
+
+| Layer | Status | Implementation |
+| --- | --- | --- |
+| **Passive scanner** | ✅ real | Live HTTP + TLS handshake + security-header / cookie analysis (`app/scanner.py`) |
+| **Causal Engine (SCM)** | ✅ real | Rule-based structural causal model: observation → condition → goal, with `do()`-interventions (`app/causal.py`) |
+| **Formal Verification** | ✅ real | **Z3 SMT solver** proves exploitability (SAT + model) and proves mitigations (UNSAT) (`app/verify.py`) |
+| **Knowledge graph** | ✅ real | Local MITRE ATT&CK technique mapping — no paid API (`app/mitre.py`) |
+| **Spiking risk scorer** | 🔌 stub | Heuristic with snnTorch-compatible contract (`app/neural.py`) |
+| **RL red-team planner** | 🔌 stub | Greedy heuristic with RLlib-compatible contract (`app/neural.py`) |
+| **Redis store** | ✅ optional | In-memory by default; uses Redis automatically if `REDIS_URL` is set (`app/store.py`) |
+
+> ⚠️ The scanner is **passive and non-intrusive** (ordinary browser-like GETs). Only
+> assess sites you are authorized to test.
+
+---
+
+## Tech stack
+
+- **Backend:** FastAPI · httpx · **Z3** · Pydantic · (optional) Redis
+- **Frontend:** React 18 · Vite · TailwindCSS · **React Flow** (causal graph)
+- **Fonts/theme:** Space Grotesk / Inter / JetBrains Mono, dark "Causal Red" palette
+- **Deploy:** Docker Compose (frontend + backend + redis)
+
+All dependencies are open source — no paid external APIs.
+
+---
+
+## Run it
+
+### Option A — Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+- UI:      http://localhost:8080
+- API:     http://localhost:8000/api/health
+
+### Option B — Local dev (two terminals)
+
+You need **two terminals** open at the repo root
+(`E:\FinSpark-Hackathon-26\FinSpark-Hackathon-26`): one for the API, one for the UI.
+
+**Terminal 1 — Backend** (Python 3.12–3.14) — run from the `backend/` folder:
+
+```powershell
+# Windows PowerShell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+# macOS / Linux / Git-Bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+Backend is up when http://localhost:8000/api/health returns `{"status":"ok",...}`.
+
+**Terminal 2 — Frontend** (Node 18+) — run from the `frontend/` folder:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+**Then open → http://localhost:5173** and paste a domain (e.g. `example.com`) into
+**Attach & Scan**. The Vite dev server proxies `/api` to the backend on `:8000`,
+so you only ever visit port **5173** in the browser.
+
+> The **Live Threat Feed** ticker needs outbound internet to reach the CISA KEV
+> catalog; offline, it falls back to a bundled snapshot automatically.
+
+---
+
+## API
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET`  | `/api/health` | Engine status |
+| `GET`  | `/api/sites` | List attached sites |
+| `POST` | `/api/sites` | Attach a site `{url, label?}` |
+| `DELETE` | `/api/sites/{id}` | Detach |
+| `POST` | `/api/scans` | Start an assessment `{url, label?}` → `{id}` |
+| `GET`  | `/api/scans/{id}` | Poll assessment (findings, causal graph, proofs, MITRE, **OWASP Top 10, CVEs, APIs**) |
+| `GET`  | `/api/scans/{id}/redteam` | Suggested adversary next moves |
+| `GET`  | `/api/threatfeed?limit=N` | Live "latest attacks & CVEs" feed (CISA KEV) for the UI ticker |
+
+---
+
+## How the proof works (the interesting part)
+
+For each attacker goal we compile a **closed-world** boolean theory:
+
+```
+condition  ==  OR(enabling observations)
+goal       ==  condition AND NOT(mitigation)
+```
+
+- **Exploitable?** Assert the observed facts with `mitigation = false`, ask Z3 for
+  a model. If `goal` is true in that model → *exploitable*, and we return the
+  satisfying assignment.
+- **Does the fix work?** Assert the same facts with `mitigation = true` and
+  `goal = true`, and ask Z3. An **UNSAT** result is a machine-checked proof that
+  the goal is unreachable once mitigated — not just a lower risk score.
+
+Using biconditionals (`==`) rather than one-directional implications is what lets
+the mitigation actually drive the goal to UNSAT.
+
+---
+
+## Extending toward the full research vision
+
+The stubs in `app/neural.py` expose the exact output contracts the planned models
+would satisfy:
+
+- `SpikingRiskScorer.score(findings) -> (risk, grade)` → replace with a **snnTorch** SNN.
+- `RedTeamPlanner.next_actions(goals) -> [action]` → replace with an **RLlib** policy.
+- `app/causal.py` `build_graph()` → replace hand-authored rules with a **DoWhy +
+  PyTorch-Geometric** causal-discovery GNN emitting the same `CausalGraph`.
+
+Nothing else in the pipeline changes.
+
+## Project layout
+
+```
+backend/
+  app/
+    main.py       FastAPI routes
+    pipeline.py   scan → causal → verify → score orchestration
+    scanner.py    real passive recon (HTTP/TLS/headers/cookies)
+    causal.py     structural causal model + interventions
+    verify.py     Z3 formal verification
+    neural.py     snnTorch / RLlib compatible stubs
+    mitre.py      MITRE ATT&CK knowledge slice
+    store.py      in-memory / Redis persistence
+    models.py     Pydantic schemas
+frontend/
+  src/
+    pages/        Dashboard, ScanView
+    components/   Layout, CausalGraph (React Flow), ui primitives
+docker-compose.yml
+```
