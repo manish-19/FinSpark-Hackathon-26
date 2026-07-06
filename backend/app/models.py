@@ -114,9 +114,26 @@ class ApiEndpoint(BaseModel):
     owasp_api: list[str] = Field(default_factory=list)  # API1..API10 ids
 
 
+class ActiveProbe(BaseModel):
+    """Result of one active (intrusive) safety test."""
+    id: str
+    technique: str                            # e.g. "Reflected XSS", "SQLi (error-based)"
+    target: str                               # url/param exercised
+    method: str = "GET"
+    result: Literal["vulnerable", "not_vulnerable", "inconclusive", "skipped"]
+    evidence: str = ""
+    payload: str = ""                         # the benign marker payload used
+    findings: list[Finding] = Field(default_factory=list)
+
+
 class ScanRequest(BaseModel):
     url: str
     label: Optional[str] = None
+    # "passive" (default, safe recon) or "active" (intrusive, requires authorization)
+    mode: Literal["passive", "active"] = "passive"
+    # explicit operator attestation that they are authorized to actively test the target.
+    # active probes are refused unless this is true AND the host is an attached site.
+    authorized: bool = False
 
 
 class ScanResult(BaseModel):
@@ -125,6 +142,7 @@ class ScanResult(BaseModel):
     label: Optional[str] = None
     created_at: datetime
     status: Literal["queued", "scanning", "complete", "error"]
+    mode: Literal["passive", "active"] = "passive"
     risk_score: int = 0                     # 0-100
     grade: str = "?"                        # A-F
     reachable: bool = True
@@ -136,6 +154,8 @@ class ScanResult(BaseModel):
     owasp: list[OwaspItem] = Field(default_factory=list)
     cves: list[Cve] = Field(default_factory=list)
     apis: list[ApiEndpoint] = Field(default_factory=list)
+    active_probes: list[ActiveProbe] = Field(default_factory=list)
+    active_note: str = ""                    # authorization / mode status message
     error: Optional[str] = None
 
 

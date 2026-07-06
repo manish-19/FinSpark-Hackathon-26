@@ -100,6 +100,63 @@ export function CvePanel({ cves }) {
   return <div className="card divide-y divide-edge">{cves.map((c) => <CveRow key={c.id} c={c} />)}</div>;
 }
 
+/* ---------------- Active probe results ---------------- */
+const PROBE_STYLE = {
+  vulnerable: { c: "#ff2d55", tag: "VULNERABLE" },
+  not_vulnerable: { c: "#39ff88", tag: "SAFE" },
+  inconclusive: { c: "#ffb020", tag: "INCONCLUSIVE" },
+  skipped: { c: "#8a8aa8", tag: "SKIPPED" },
+};
+
+export function ActiveProbes({ probes, note }) {
+  if (!probes?.length) {
+    return (
+      <div className="card p-6 text-sm text-mute">
+        {note ||
+          "No active probes ran. Active mode is intrusive and only runs on an attached site with authorization."}
+      </div>
+    );
+  }
+  const vuln = probes.filter((p) => p.result === "vulnerable");
+  return (
+    <div className="space-y-3">
+      {note && (
+        <div className="card p-3 text-xs font-mono text-amber border-amber/30 bg-amber/5">
+          ⚡ {note}
+        </div>
+      )}
+      <div className="card divide-y divide-edge">
+        {[...vuln, ...probes.filter((p) => p.result !== "vulnerable")].map((p) => {
+          const s = PROBE_STYLE[p.result] || PROBE_STYLE.skipped;
+          return (
+            <div key={p.id} className="p-4 flex flex-wrap items-start gap-3">
+              <span
+                className="chip shrink-0"
+                style={{ color: s.c, borderColor: `${s.c}55`, background: `${s.c}14` }}
+              >
+                {s.tag}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium text-ink">{p.technique}</div>
+                <div className="text-xs text-mute font-mono mt-0.5 truncate">{p.target}</div>
+                {p.evidence && <div className="text-sm text-mute mt-1">{p.evidence}</div>}
+                {p.result === "vulnerable" && p.payload && (
+                  <div className="text-[11px] font-mono text-neon/70 mt-1">
+                    payload: <span className="text-neon">{p.payload}</span>
+                  </div>
+                )}
+                {p.findings?.map((f) => (
+                  <div key={f.id} className="text-sm text-lime/70 mt-1">↳ {f.remediation}</div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- API inventory ---------------- */
 export function ApiInventory({ apis }) {
   if (!apis?.length) {

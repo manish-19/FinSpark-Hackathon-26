@@ -74,14 +74,16 @@ async def detach_site(site_id: str) -> None:
         raise HTTPException(404, "site not found")
 
 
-async def _run_pipeline(scan_id: str, site: Site | None) -> None:
+async def _run_pipeline(scan_id: str, site: Site | None, authorized: bool) -> None:
     scan = store.get_scan(scan_id)
     if scan is None:
         return
     scan.status = "scanning"
     store.save_scan(scan)
     try:
-        await assess(scan)
+        # active probes require BOTH operator attestation (authorized) AND that the
+        # target is an attached/owned site — enforced here, not trusted from the client.
+        await assess(scan, authorized=authorized and site is not None)
     except Exception as exc:  # noqa: BLE001
         scan.status = "error"
         scan.error = str(exc)
@@ -106,10 +108,11 @@ async def create_scan(req: ScanRequest) -> ScanResult:
         label=req.label,
         created_at=_now(),
         status="queued",
+        mode=req.mode,
     )
     store.save_scan(scan)
     # fire-and-forget; frontend polls GET /api/scans/{id}
-    asyncio.create_task(_run_pipeline(scan.id, site))
+    asyncio.create_task(_run_pipeline(scan.id, site, req.authorized))
     return scan
 
 

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import CausalGraph from "../components/CausalGraph.jsx";
 import ThreatTicker from "../components/ThreatTicker.jsx";
-import { OwaspGrid, CvePanel, ApiInventory } from "../components/Report.jsx";
+import { OwaspGrid, CvePanel, ApiInventory, ActiveProbes } from "../components/Report.jsx";
 import { RiskGauge, SectionTitle, SeverityBadge, Stat } from "../components/ui.jsx";
 
 const STAGES = [
@@ -153,6 +153,16 @@ export default function ScanView() {
           <div className="label mb-1">assessment report</div>
           <h1 className="font-display text-3xl font-700 truncate">{scan.url}</h1>
           <div className="flex flex-wrap gap-2 mt-3">
+            <span
+              className="chip"
+              style={
+                scan.mode === "active"
+                  ? { color: "#ff2d55", borderColor: "#ff2d5555", background: "#ff2d5514" }
+                  : { color: "#00e5ff", borderColor: "#00e5ff44", background: "#00e5ff14" }
+              }
+            >
+              {scan.mode === "active" ? "⚡ active scan" : "◇ passive scan"}
+            </span>
             <span className="chip border-edge text-mute">
               TLS {scan.tls?.version || "n/a"}
             </span>
@@ -243,6 +253,25 @@ export default function ScanView() {
           )}
         </div>
       </div>
+
+      {/* Active probe results (intrusive) */}
+      {(scan.mode === "active" || scan.active_probes.length > 0) && (
+        <div>
+          <SectionTitle
+            kicker="intrusive · authorized"
+            title="Active Exploitation Probes"
+            right={
+              <span className="text-xs font-mono text-mute">
+                <span className="text-crimson">
+                  {scan.active_probes.filter((p) => p.result === "vulnerable").length} confirmed
+                </span>{" "}
+                / {scan.active_probes.length} probes
+              </span>
+            }
+          />
+          <ActiveProbes probes={scan.active_probes} note={scan.active_note} />
+        </div>
+      )}
 
       {/* OWASP Top 10 scorecard */}
       <div>

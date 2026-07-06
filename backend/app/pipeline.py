@@ -5,17 +5,28 @@ from datetime import datetime, timezone
 
 import asyncio
 
-from . import apis, causal, cve, mitre, owasp, scanner, verify
+from . import active_scan, apis, causal, cve, mitre, owasp, scanner, verify
 from .models import ScanResult
 from .neural import scorer
 
 
-async def assess(scan: ScanResult) -> ScanResult:
-    # site scan and API discovery run concurrently
-    raw, discovered = await asyncio.gather(
-        scanner.run_scan(scan.url),
-        apis.discover(scan.url),
-    )
+async def assess(scan: ScanResult, authorized: bool = False) -> ScanResult:
+    """Run an assessment.
+
+    ``scan.mode == "active"`` runs intrusive probes, but ONLY when ``authorized``
+    is True (the pipeline sets this from ScanRequest.authorized *and* proof that
+    the host is an attached/owned site). Otherwise it silently degrades to passive.
+    """
+    run_active = scan.mode == "active" and authorized
+
+    # site scan + API discovery (+ active suite, if authorized) run concurrently
+    tasks = [scanner.run_scan(scan.url), apis.discover(scan.url)]
+    if run_active:
+        tasks.append(active_scan.run_active(scan.url))
+    results = await asyncio.gather(*tasks)
+    raw, discovered = results[0], results[1]
+    probes = results[2] if run_active else []
+
     scan.reachable = raw.get("reachable", False)
 
     if not scan.reachable:
@@ -31,6 +42,19 @@ async def assess(scan: ScanResult) -> ScanResult:
     scan.apis = discovered
     for ep in discovered:
         scan.findings.extend(ep.findings)
+
+    # active-probe confirmations become first-class findings too
+    scan.active_probes = probes
+    for pr in probes:
+        scan.findings.extend(pr.findings)
+    if scan.mode == "active" and not authorized:
+        scan.active_note = (
+            "Active mode requested but not authorized — the target must be an "
+            "attached site and the request must set authorized=true. Ran passive only."
+        )
+    elif run_active:
+        vuln = sum(1 for p in probes if p.result == "vulnerable")
+        scan.active_note = f"Active suite executed: {len(probes)} probes, {vuln} confirmed vulnerable."
 
     # CVE correlation from disclosed fingerprints
     scan.cves = cve.correlate(meta, meta.get("headers"))
