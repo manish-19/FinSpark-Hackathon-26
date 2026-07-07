@@ -1,6 +1,6 @@
 # CausalRed — Provable Web Attack-Surface Defense
 
-> Don't just *detect* attacks. **Prove** why they work — and prove the fix.
+> Don't just *detect* attacks. **Prove** why they work and suggest a fix.
 
 CausalRed attaches to a company's public website, maps its live attack surface,
 builds a **causal model of *why*** each attack chain is exploitable, and then

@@ -178,7 +178,7 @@ export default function Dashboard() {
           <div className="label mb-2">neuro-symbolic · causal · formally verified</div>
           <h1 className="font-display text-3xl font-700 tracking-tight leading-tight">
             Don't just detect attacks.{" "}
-            <span className="text-crimson">Prove</span> why they work — and prove the fix.
+            <span className="text-crimson">Prove</span> why they work and suggest a fix.
           </h1>
           <p className="text-mute mt-2 max-w-2xl">
             Attach a website. CausalRed maps its live attack surface, builds a causal
