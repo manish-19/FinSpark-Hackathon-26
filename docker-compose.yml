@@ -10,6 +10,12 @@ services:
     restart: unless-stopped
     environment:
       REDIS_URL: redis://redis:6379/0
+      # optional add-ons (all no-op if unset) — pass via a .env file or your shell:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}   # Slack/Discord incoming webhook
+      ALERT_MIN_RISK: ${ALERT_MIN_RISK:-70}
+      LLM_API_KEY: ${LLM_API_KEY:-}               # enables plain-English proof gloss
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}      # DeepSeek-V3
     depends_on:
       - redis
     ports:
@@ -22,3 +28,13 @@ services:
       - backend
     ports:
       - "8080:80"
+
+  # Intentionally-vulnerable REST API for demos (SQLi, IDOR, JWT-none, no rate-limit).
+  # Not started by default — bring it up with:  docker compose --profile demo up
+  # Then attach  http://vampi:5000  (in-network) or  http://localhost:5000  (host).
+  vampi:
+    image: erev0s/vampi:latest
+    profiles: ["demo"]
+    restart: unless-stopped
+    ports:
+      - "5000:5000"

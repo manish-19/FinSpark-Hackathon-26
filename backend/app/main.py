@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, threatfeed
-from .models import ScanRequest, ScanResult, Site
+from . import __version__, alerts, explain, hostlog, threatfeed
+from .models import HostScanResult, ScanRequest, ScanResult, Site
 from .neural import planner, scorer
 from .pipeline import assess
 from .store import store
@@ -40,6 +42,10 @@ async def health() -> dict:
             "risk": scorer.backend,
             "planner": planner.backend,
         },
+        "addons": {
+            "llm_gloss": "on" if explain.enabled() else "off (set LLM_API_KEY)",
+            "webhook_alerts": "on" if alerts._WEBHOOK else "off (set ALERT_WEBHOOK_URL)",
+        },
     }
 
 
@@ -47,6 +53,28 @@ async def health() -> dict:
 async def threat_feed(limit: int = 24) -> dict:
     """Live 'latest attacks & CVEs' feed (CISA KEV) for the UI ticker."""
     return await threatfeed.get_feed(limit)
+
+
+_SAMPLE_LOG = Path(__file__).resolve().parent.parent / "samples" / "sysmon_mimikatz.json"
+
+
+@app.post("/api/hostscan", response_model=HostScanResult)
+async def host_scan(payload: dict = Body(default=None)) -> HostScanResult:
+    """Analyze an uploaded Sysmon/Windows event log (JSON) for credential-dumping
+    tooling, then Z3-prove the host escalation chain.
+
+    Body: {"events": [...], "source": "..."}. POST an empty body to run the
+    bundled sample (mimikatz LSASS dump + getmail) for a quick demo.
+    """
+    payload = payload or {}
+    events = payload.get("events")
+    source = payload.get("source", "upload")
+    if not events:
+        data = json.loads(_SAMPLE_LOG.read_text(encoding="utf-8"))
+        events, source = data.get("events", []), data.get("source", "sample")
+    if not isinstance(events, list):
+        raise HTTPException(400, "'events' must be a list of log records")
+    return hostlog.analyze(events, source)
 
 
 @app.get("/api/sites", response_model=list[Site])

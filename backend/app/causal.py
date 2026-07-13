@@ -109,6 +109,37 @@ GOAL_RULES: list[GoalRule] = [
                                "instead of blind probing.",
         intervention="Strip version/tech headers and tighten Referrer/Permissions policy.",
     ),
+    GoalRule(
+        goal_id="goal-ransomware",
+        goal_label="Ransomware Deployment",
+        goal_detail="Attacker gains code execution on the host and encrypts data for extortion.",
+        # a proven code-exec foothold (active SQLi/LFI) or a ransomware-linked
+        # actively-exploited CVE is what turns web access into host impact.
+        triggers=["ransomware-cve-", "active-sqli", "active-lfi", "active-file-"],
+        condition_id="cond-code-exec",
+        condition_label="Attacker can execute code on the host",
+        mechanism_obs_to_cond="An exploited RCE-class weakness (SQLi/LFI/known-exploited CVE) "
+                              "yields command execution on the server.",
+        mechanism_cond_to_goal="With code execution the attacker stages an encryptor, deletes "
+                               "shadow copies, and detonates ransomware across reachable data.",
+        intervention="Patch the exploited CVE / close the RCE vector; enforce least-privilege, "
+                     "network segmentation, and offline immutable backups.",
+    ),
+    GoalRule(
+        goal_id="goal-malware-driveby",
+        goal_label="Drive-by Malware Delivery",
+        goal_detail="Injected/hosted content pushes malware to visitors' browsers.",
+        triggers=["hdr-missing-content-security-policy", "csp-unsafe-inline",
+                  "hdr-missing-x-content-type-options", "active-xss-"],
+        condition_id="cond-content-injectable",
+        condition_label="Untrusted active content can run in the page",
+        mechanism_obs_to_cond="A missing/loose CSP + no nosniff lets injected scripts or "
+                              "mistyped content execute in the origin.",
+        mechanism_cond_to_goal="That foothold silently redirects or drops a malware/spyware "
+                               "payload into every visitor's session.",
+        intervention="Ship a strict CSP (no unsafe-inline), set nosniff, and integrity-check "
+                     "third-party scripts (SRI).",
+    ),
 ]
 
 

@@ -29,6 +29,8 @@ _MITIGATION = {
     "goal-xss-execution": ("strict_csp", "Strict CSP without unsafe-inline is deployed"),
     "goal-clickjacking": ("frame_denied", "Framing denied via X-Frame-Options/frame-ancestors"),
     "goal-recon-targeting": ("stack_hidden", "Version/tech disclosure headers removed"),
+    "goal-ransomware": ("rce_closed", "Exploited CVE patched / RCE vector closed and host hardened"),
+    "goal-malware-driveby": ("strict_csp_sri", "Strict CSP + nosniff + SRI on third-party scripts"),
 }
 
 

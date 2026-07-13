@@ -72,6 +72,7 @@ class ProofObligation(BaseModel):
     model: dict[str, bool] = Field(default_factory=dict)  # satisfying assignment
     mitigating_assumption: Optional[str] = None
     explanation: str = ""
+    ai_explanation: Optional[str] = None  # optional plain-English gloss (LLM, off correctness path)
 
 
 class MitreTechnique(BaseModel):
@@ -101,6 +102,18 @@ class Cve(BaseModel):
     # potential = product is present but version is hidden, cannot rule out
     status: Literal["detected", "potential"]
     url: str
+    in_kev: bool = False                     # on CISA Known-Exploited-Vulnerabilities list
+    ransomware_linked: bool = False          # KEV flags known ransomware-campaign use
+    confirmed: bool = False                  # a safe active probe confirmed exploitability
+    source: Literal["version", "fingerprint"] = "version"  # how the CVE was selected
+
+
+class AiCheck(BaseModel):
+    """One AI-crawler / AI-ingestion exposure check (data-governance angle)."""
+    id: str
+    label: str
+    status: Literal["exposed", "protected", "info"]
+    detail: str = ""
 
 
 class ApiEndpoint(BaseModel):
@@ -154,8 +167,12 @@ class ScanResult(BaseModel):
     owasp: list[OwaspItem] = Field(default_factory=list)
     cves: list[Cve] = Field(default_factory=list)
     apis: list[ApiEndpoint] = Field(default_factory=list)
+    ai_exposure: list[AiCheck] = Field(default_factory=list)  # AI-crawler exposure checks
     active_probes: list[ActiveProbe] = Field(default_factory=list)
     active_note: str = ""                    # authorization / mode status message
+    network: list[dict] = Field(default_factory=list)  # open ports (active+authorized only)
+    alert_sent: bool = False                 # webhook fired for a confirmed critical
+    alert_note: str = ""
     error: Optional[str] = None
 
 
@@ -168,3 +185,33 @@ class Site(BaseModel):
     last_scan_id: Optional[str] = None
     last_risk_score: int = 0
     last_grade: str = "?"
+
+
+# --- Host-log / Sigma pipeline (separate modality from URL scanning) ----------
+class HostDetection(BaseModel):
+    id: str
+    rule: str                                # human name of the Sigma-style rule
+    tool: str                                # mimikatz / pwdump / getmail / ...
+    technique: str                           # ATT&CK id, e.g. T1003.001
+    tactic: str
+    severity: Severity
+    evidence: str
+    event_ref: str                           # which event matched
+    source: Literal["sigma", "ioc-hash"]
+
+
+class HostChainStep(BaseModel):
+    id: str
+    label: str
+    reached: bool
+
+
+class HostScanResult(BaseModel):
+    id: str
+    source: str
+    created_at: datetime
+    events_parsed: int
+    detections: list[HostDetection] = Field(default_factory=list)
+    chain: list[HostChainStep] = Field(default_factory=list)
+    proof: Optional[ProofObligation] = None  # Z3: is domain-admin/impact reachable?
+    mitre: list[MitreTechnique] = Field(default_factory=list)

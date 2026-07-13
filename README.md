@@ -24,7 +24,12 @@ can be swapped in without touching the API.
 | --- | --- | --- |
 | **Passive scanner** | ✅ real | Live HTTP + TLS handshake + security-header / cookie analysis (`app/scanner.py`) |
 | **Active scanner** | ✅ real | Intrusive, authorized-only exploit probes: reflected-XSS, error-based SQLi, path-traversal, open-redirect, CORS, HTTP-methods, sensitive-file (`app/active_scan.py`) |
+| **Network scanner** | ✅ real | Authorized-only, bounded async TCP connect scan (nmap-style) of top ports + exposed-service findings (`app/netscan.py`) |
+| **CVE verification arsenal** | ✅ real | Authorized-only, non-destructive probes that *confirm* correlated CVEs (e.g. Apache path-traversal) — not weaponized exploits (`app/cve_probe.py`) |
+| **AI-exposure checks** | ✅ real | 12 passive data-governance checks: which AI crawlers (GPTBot/ClaudeBot/…) can ingest the site, robots/llms.txt policy, scrapeable PII, leaked paths (`app/aiexposure.py`) |
 | **CVE correlation** | ✅ real | Version-aware detected/potential CVEs from fingerprints (`app/cve.py`) |
+| **CISA KEV / ransomware linkage** | ✅ real | Flags correlated CVEs that are actively exploited / tied to ransomware campaigns (`app/kev.py`) |
+| **Host-log detection (Sigma + Z3)** | ✅ real | Separate modality: uploaded Sysmon logs → mimikatz/pwdump/getmail detections → Z3-proven host escalation chain (`app/hostlog.py`, `POST /api/hostscan`) |
 | **OWASP Top 10** | ✅ real | 2021 web + 2023 API Top 10 coverage scorecards (`app/owasp.py`, `app/apis.py`) |
 | **Causal Engine (SCM)** | ✅ real | Rule-based structural causal model: observation → condition → goal, with `do()`-interventions (`app/causal.py`) |
 | **Formal Verification** | ✅ real | **Z3 SMT solver** proves exploitability (SAT + model) and proves mitigations (UNSAT) (`app/verify.py`) |
@@ -58,6 +63,21 @@ All dependencies are open source — no paid external APIs.
 
 ---
 
+## Optional add-ons (all off by default, fail-safe)
+
+Configure via a `.env` file (copy `.env.example`). None of these touch the
+correctness path — the Z3 verdict is unchanged whether they are on or off.
+
+| Add-on | Enable with | What it does |
+| --- | --- | --- |
+| **Webhook alerts** | `ALERT_WEBHOOK_URL` (Slack/Discord) | Pages a channel **only when Z3 confirms an exploitable goal** and risk ≥ `ALERT_MIN_RISK` (default 70). No paid service. |
+| **Plain-English proof gloss** | `LLM_API_KEY` (+ `LLM_BASE_URL`/`LLM_MODEL`) | An LLM (default **DeepSeek-V3**) *narrates* each Z3 verdict in plain English. It never decides exploitability, never sees the target, never runs code — if the call fails, the built-in text is used. |
+| **Vulnerable demo target** | `docker compose --profile demo up` | Starts **VAmPI** (intentionally-vulnerable REST API) at `http://localhost:5000` to scan. |
+
+Check what's active: `GET /api/health` → `addons` block.
+
+---
+
 ## Run it
 
 ### Option A — Docker (one command)
@@ -68,6 +88,13 @@ docker compose up --build
 
 - UI:      http://localhost:8080
 - API:     http://localhost:8000/api/health
+
+To also launch the vulnerable demo target (VAmPI) for an active-scan demo:
+
+```bash
+docker compose --profile demo up --build
+# then attach  http://localhost:5000  in the UI and run an authorized Active scan
+```
 
 ### Option B — Local dev (two terminals)
 
@@ -125,6 +152,7 @@ so you only ever visit port **5173** in the browser.
 | `GET`  | `/api/scans/{id}` | Poll assessment (findings, causal graph, proofs, MITRE, **OWASP Top 10, CVEs, APIs**) |
 | `GET`  | `/api/scans/{id}/redteam` | Suggested adversary next moves |
 | `GET`  | `/api/threatfeed?limit=N` | Live "latest attacks & CVEs" feed (CISA KEV) for the UI ticker |
+| `POST` | `/api/hostscan` | Analyze an uploaded Sysmon log `{events:[...]}` → Sigma detections + Z3 escalation proof. Empty body runs the bundled mimikatz sample. |
 
 ---
 

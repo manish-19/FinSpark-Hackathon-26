@@ -69,6 +69,28 @@ function CveRow({ c }) {
           </span>
         </div>
         <div className="text-sm text-mute mt-0.5">{c.summary}</div>
+        <div className="flex flex-wrap gap-1.5 mt-1.5">
+          {c.confirmed && (
+            <span className="chip text-[10px]" style={{ color: "#ff2d55", borderColor: "#ff2d5566", background: "#ff2d5514" }}>
+              ✓ confirmed exploitable
+            </span>
+          )}
+          {c.source === "fingerprint" && !c.confirmed && (
+            <span className="chip text-[10px]" style={{ color: "#a855f7", borderColor: "#a855f755", background: "#a855f714" }}>
+              stack-applicable
+            </span>
+          )}
+          {c.ransomware_linked && (
+            <span className="chip text-[10px]" style={{ color: "#ff2d55", borderColor: "#ff2d5566", background: "#ff2d5514" }}>
+              🔒 ransomware-linked
+            </span>
+          )}
+          {c.in_kev && (
+            <span className="chip text-[10px]" style={{ color: "#ff7a45", borderColor: "#ff7a4555", background: "#ff7a4514" }}>
+              CISA KEV · actively exploited
+            </span>
+          )}
+        </div>
       </div>
       <span
         className="chip shrink-0"
@@ -125,7 +147,7 @@ export function ActiveProbes({ probes, note }) {
           ⚡ {note}
         </div>
       )}
-      <div className="card divide-y divide-edge">
+      <div className="card divide-y divide-edge max-h-[30rem] overflow-y-auto">
         {[...vuln, ...probes.filter((p) => p.result !== "vulnerable")].map((p) => {
           const s = PROBE_STYLE[p.result] || PROBE_STYLE.skipped;
           return (
@@ -150,6 +172,74 @@ export function ActiveProbes({ probes, note }) {
                 ))}
               </div>
             </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- AI-crawler exposure ---------------- */
+const AI_STATUS = {
+  exposed: { c: "#ff7a45", tag: "exposed" },
+  protected: { c: "#39ff88", tag: "protected" },
+  info: { c: "#8a8aa8", tag: "info" },
+};
+
+export function AiExposure({ checks }) {
+  if (!checks?.length) return null;
+  const exposed = checks.filter((c) => c.status === "exposed").length;
+  return (
+    <div className="card p-2">
+      <div className="grid sm:grid-cols-2 gap-1">
+        {checks.map((c) => {
+          const s = AI_STATUS[c.status] || AI_STATUS.info;
+          return (
+            <div key={c.id} className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-panel2/50">
+              <span
+                className="mt-1 h-2 w-2 rounded-full shrink-0"
+                style={{ background: s.c, boxShadow: `0 0 6px ${s.c}` }}
+              />
+              <div className="min-w-0">
+                <div className="text-sm text-ink">{c.label}</div>
+                <div className="text-xs text-mute">{c.detail}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {exposed > 0 && (
+        <div className="text-[11px] font-mono text-amber px-2 py-1.5">
+          {exposed} exposure(s) — your content is being ingested by AI engines outside your governance boundary.
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Network exposure (open ports) ---------------- */
+const RISKY = new Set([
+  "telnet", "smb", "rdp", "mysql", "postgres", "mssql", "oracle", "mongodb",
+  "redis", "elasticsearch", "docker", "vnc", "ftp", "memcached", "nfs",
+]);
+
+export function NetworkPorts({ ports }) {
+  if (!ports?.length) return null;
+  return (
+    <div className="card p-4">
+      <div className="flex flex-wrap gap-2">
+        {ports.map((p) => {
+          const risky = RISKY.has(p.service);
+          const c = risky ? "#ff2d55" : "#00e5ff";
+          return (
+            <span
+              key={p.port}
+              className="chip font-mono"
+              style={{ color: c, borderColor: `${c}44`, background: `${c}12` }}
+              title={p.banner || ""}
+            >
+              {p.port}/{p.service}
+            </span>
           );
         })}
       </div>

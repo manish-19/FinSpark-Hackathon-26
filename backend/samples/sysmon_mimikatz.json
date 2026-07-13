@@ -1,0 +1,31 @@
+{
+  "source": "sample-sysmon-mimikatz.evtx",
+  "events": [
+    {
+      "EventID": 1,
+      "Image": "C:\\Windows\\System32\\cmd.exe",
+      "CommandLine": "cmd.exe /c whoami /priv",
+      "User": "CORP\\jdoe"
+    },
+    {
+      "EventID": 1,
+      "Image": "C:\\Users\\jdoe\\AppData\\Local\\Temp\\mimikatz.exe",
+      "CommandLine": "mimikatz.exe \"privilege::debug\" \"sekurlsa::logonpasswords\"",
+      "User": "CORP\\jdoe",
+      "Hashes": "SHA256=d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3"
+    },
+    {
+      "EventID": 10,
+      "SourceImage": "C:\\Users\\jdoe\\AppData\\Local\\Temp\\mimikatz.exe",
+      "TargetImage": "C:\\Windows\\System32\\lsass.exe",
+      "GrantedAccess": "0x1410",
+      "User": "CORP\\jdoe"
+    },
+    {
+      "EventID": 1,
+      "Image": "C:\\Tools\\getmail.exe",
+      "CommandLine": "getmail.exe -o C:\\exfil\\mail.pst",
+      "User": "CORP\\jdoe"
+    }
+  ]
+}

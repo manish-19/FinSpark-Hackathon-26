@@ -31,6 +31,20 @@ TECHNIQUES: dict[str, MitreTechnique] = {
                        url="https://attack.mitre.org/techniques/T1211/"),
         MitreTechnique(id="T1499", name="Endpoint Denial of Service", tactic="Impact",
                        url="https://attack.mitre.org/techniques/T1499/"),
+        MitreTechnique(id="T1486", name="Data Encrypted for Impact (Ransomware)", tactic="Impact",
+                       url="https://attack.mitre.org/techniques/T1486/"),
+        MitreTechnique(id="T1490", name="Inhibit System Recovery", tactic="Impact",
+                       url="https://attack.mitre.org/techniques/T1490/"),
+        MitreTechnique(id="T1003", name="OS Credential Dumping", tactic="Credential Access",
+                       url="https://attack.mitre.org/techniques/T1003/"),
+        MitreTechnique(id="T1114", name="Email Collection", tactic="Collection",
+                       url="https://attack.mitre.org/techniques/T1114/"),
+        MitreTechnique(id="T1210", name="Exploitation of Remote Services", tactic="Lateral Movement",
+                       url="https://attack.mitre.org/techniques/T1210/"),
+        MitreTechnique(id="T1046", name="Network Service Discovery", tactic="Discovery",
+                       url="https://attack.mitre.org/techniques/T1046/"),
+        MitreTechnique(id="T1083", name="File and Directory Discovery", tactic="Discovery",
+                       url="https://attack.mitre.org/techniques/T1083/"),
     ]
 }
 

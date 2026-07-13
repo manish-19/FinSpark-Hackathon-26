@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import CausalGraph from "../components/CausalGraph.jsx";
 import ThreatTicker from "../components/ThreatTicker.jsx";
-import { OwaspGrid, CvePanel, ApiInventory, ActiveProbes } from "../components/Report.jsx";
+import { OwaspGrid, CvePanel, ApiInventory, ActiveProbes, NetworkPorts, AiExposure } from "../components/Report.jsx";
 import { RiskGauge, SectionTitle, SeverityBadge, Stat } from "../components/ui.jsx";
 
 const STAGES = [
@@ -71,6 +71,12 @@ function ProofCard({ p }) {
         </span>
       </div>
       <p className="text-sm text-mute mt-2 leading-relaxed">{p.explanation}</p>
+      {p.ai_explanation && (
+        <div className="mt-2 rounded-lg bg-volt/5 border border-volt/20 p-2.5">
+          <div className="label text-volt/80 mb-1">✦ plain-English (AI)</div>
+          <div className="text-sm text-ink leading-relaxed">{p.ai_explanation}</div>
+        </div>
+      )}
       {p.mitigating_assumption && (
         <div className="mt-3 rounded-lg bg-lime/5 border border-lime/20 p-2.5">
           <div className="label text-lime/80 mb-1">Z3-proven mitigation (UNSAT)</div>
@@ -172,6 +178,15 @@ export default function ScanView() {
             <span className="chip border-crimson/40 text-crimson-soft">
               {exploitable} proven attack chains
             </span>
+            {scan.alert_sent && (
+              <span
+                className="chip"
+                style={{ color: "#ffb020", borderColor: "#ffb02055", background: "#ffb02014" }}
+                title={scan.alert_note}
+              >
+                🔔 alert dispatched
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -273,6 +288,18 @@ export default function ScanView() {
         </div>
       )}
 
+      {/* Network exposure (active+authorized only) */}
+      {scan.network?.length > 0 && (
+        <div>
+          <SectionTitle
+            kicker="nmap-style · authorized"
+            title="Network Exposure"
+            right={<span className="text-xs font-mono text-mute">{scan.network.length} open ports</span>}
+          />
+          <NetworkPorts ports={scan.network} />
+        </div>
+      )}
+
       {/* OWASP Top 10 scorecard */}
       <div>
         <SectionTitle
@@ -307,6 +334,23 @@ export default function ScanView() {
         <CvePanel cves={scan.cves} />
       </div>
 
+      {/* AI-crawler exposure */}
+      {scan.ai_exposure?.length > 0 && (
+        <div>
+          <SectionTitle
+            kicker="data governance"
+            title="AI Exposure"
+            right={
+              <span className="text-xs font-mono text-mute">
+                {scan.ai_exposure.filter((c) => c.status === "exposed").length} exposed ·{" "}
+                {scan.ai_exposure.length} checks
+              </span>
+            }
+          />
+          <AiExposure checks={scan.ai_exposure} />
+        </div>
+      )}
+
       {/* API inventory */}
       <div>
         <SectionTitle
@@ -321,8 +365,12 @@ export default function ScanView() {
 
       {/* Findings + MITRE */}
       <div>
-        <SectionTitle kicker="raw evidence" title="Findings" />
-        <div className="card divide-y divide-edge">
+        <SectionTitle
+          kicker="raw evidence"
+          title="Findings"
+          right={<span className="text-xs font-mono text-mute">{scan.findings.length} total</span>}
+        />
+        <div className="card divide-y divide-edge max-h-[30rem] overflow-y-auto">
           {scan.findings.map((f) => (
             <div key={f.id} className="p-4 flex flex-wrap items-start gap-3">
               <SeverityBadge sev={f.severity} />
