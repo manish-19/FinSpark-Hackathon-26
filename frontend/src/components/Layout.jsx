@@ -38,6 +38,7 @@ function Logo() {
 
 const NAV = [
   { to: "/", label: "Command Center", icon: "◇" },
+  { to: "/code", label: "Code Audit", icon: "⧉" },
 ];
 
 export default function Layout() {

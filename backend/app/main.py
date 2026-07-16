@@ -7,11 +7,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import __version__, alerts, explain, hostlog, threatfeed
-from .models import HostScanResult, ScanRequest, ScanResult, Site
+from . import __version__, alerts, codescan, codesource, explain, hostlog, threatfeed
+from .models import CodeScanResult, HostScanResult, ScanRequest, ScanResult, Site
 from .neural import planner, scorer
 from .pipeline import assess
 from .store import store
@@ -75,6 +75,35 @@ async def host_scan(payload: dict = Body(default=None)) -> HostScanResult:
     if not isinstance(events, list):
         raise HTTPException(400, "'events' must be a list of log records")
     return hostlog.analyze(events, source)
+
+
+@app.post("/api/codescan", response_model=CodeScanResult)
+async def code_scan(
+    github_url: str | None = Form(default=None),
+    file: UploadFile | None = File(default=None),
+) -> CodeScanResult:
+    """Static security analysis of a codebase.
+
+    Send multipart form data with EITHER a `github_url` (public repo) OR an
+    uploaded archive/file `file`. Source is read in memory and never executed.
+    """
+    try:
+        if file is not None:
+            data = await file.read()
+            source, files = codesource.from_upload(file.filename or "upload", data)
+        elif github_url:
+            source, files = await codesource.from_github(github_url)
+        else:
+            raise HTTPException(400, "provide 'github_url' or a 'file' upload")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    if not files:
+        return CodeScanResult(
+            id=uuid.uuid4().hex[:12], source=github_url or (file.filename if file else "?"),
+            created_at=_now(), error="No scannable source files found.",
+        )
+    return codescan.analyze(source, files)
 
 
 @app.get("/api/sites", response_model=list[Site])

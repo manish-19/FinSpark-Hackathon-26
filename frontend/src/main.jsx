@@ -6,6 +6,7 @@ import "./index.css";
 import Layout from "./components/Layout.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import ScanView from "./pages/ScanView.jsx";
+import CodeAudit from "./pages/CodeAudit.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -14,6 +15,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/scan/:id" element={<ScanView />} />
+          <Route path="/code" element={<CodeAudit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

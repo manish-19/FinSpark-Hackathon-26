@@ -2,6 +2,10 @@
 
 > Don't just *detect* attacks. **Prove** why they work — and prove the fix.
 
+### 🎥 Demo video: **https://youtu.be/HVRrwk7IYkk**
+
+[![Watch the demo](https://img.shields.io/badge/▶_Watch_the_2--min_demo-FF2D55?style=for-the-badge)](https://youtu.be/HVRrwk7IYkk)
+
 CausalRed attaches to a company's public website, maps its live attack surface,
 builds a **causal model of *why*** each attack chain is exploitable, and then
 **machine-checks the result with the Z3 theorem prover**. Every "this is
@@ -27,6 +31,7 @@ can be swapped in without touching the API.
 | **Network scanner** | ✅ real | Authorized-only, bounded async TCP connect scan (nmap-style) of top ports + exposed-service findings (`app/netscan.py`) |
 | **CVE verification arsenal** | ✅ real | Authorized-only, non-destructive probes that *confirm* correlated CVEs (e.g. Apache path-traversal) — not weaponized exploits (`app/cve_probe.py`) |
 | **AI-exposure checks** | ✅ real | 12 passive data-governance checks: which AI crawlers (GPTBot/ClaudeBot/…) can ingest the site, robots/llms.txt policy, scrapeable PII, leaked paths (`app/aiexposure.py`) |
+| **Code audit (SAST)** | ✅ real | Static analysis of a GitHub repo or uploaded archive: secrets (pattern+entropy), injection, weak crypto, deserialization, IaC & dependency risks — CWE + OWASP mapped, read in memory, never executed (`app/codescan.py`, `app/codesource.py`) |
 | **CVE correlation** | ✅ real | Version-aware detected/potential CVEs from fingerprints (`app/cve.py`) |
 | **CISA KEV / ransomware linkage** | ✅ real | Flags correlated CVEs that are actively exploited / tied to ransomware campaigns (`app/kev.py`) |
 | **Host-log detection (Sigma + Z3)** | ✅ real | Separate modality: uploaded Sysmon logs → mimikatz/pwdump/getmail detections → Z3-proven host escalation chain (`app/hostlog.py`, `POST /api/hostscan`) |
@@ -153,6 +158,7 @@ so you only ever visit port **5173** in the browser.
 | `GET`  | `/api/scans/{id}/redteam` | Suggested adversary next moves |
 | `GET`  | `/api/threatfeed?limit=N` | Live "latest attacks & CVEs" feed (CISA KEV) for the UI ticker |
 | `POST` | `/api/hostscan` | Analyze an uploaded Sysmon log `{events:[...]}` → Sigma detections + Z3 escalation proof. Empty body runs the bundled mimikatz sample. |
+| `POST` | `/api/codescan` | SAST on a codebase. Multipart form: `github_url=<public repo>` OR `file=<.zip/source>` → CWE/OWASP-mapped findings. |
 
 ---
 

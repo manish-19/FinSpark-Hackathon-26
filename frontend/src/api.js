@@ -32,6 +32,7 @@ export const api = {
   getScan: (id) => fetch(`${BASE}/scans/${id}`).then(j),
   redTeam: (id) => fetch(`${BASE}/scans/${id}/redteam`).then(j),
   threatFeed: (limit = 24) => fetch(`${BASE}/threatfeed?limit=${limit}`).then(j),
+  codeScan: (formData) => fetch(`${BASE}/codescan`, { method: "POST", body: formData }).then(j),
 };
 
 export const SEV = {

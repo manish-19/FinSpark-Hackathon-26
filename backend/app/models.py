@@ -187,6 +187,37 @@ class Site(BaseModel):
     last_grade: str = "?"
 
 
+# --- Static code security analysis (SAST) modality ---------------------------
+class CodeFinding(BaseModel):
+    id: str
+    rule: str
+    title: str
+    severity: Severity
+    category: str                            # Secret / Injection / Crypto / IaC / Deps / ...
+    cwe: str = ""                            # e.g. CWE-89
+    owasp: str = ""                          # e.g. A03
+    file: str
+    line: int
+    snippet: str
+    remediation: str
+    confidence: Literal["high", "medium", "low"] = "medium"
+
+
+class CodeScanResult(BaseModel):
+    id: str
+    source: str                              # github url or uploaded filename
+    created_at: datetime
+    files_scanned: int = 0
+    total_files: int = 0                     # before filtering
+    languages: dict[str, int] = Field(default_factory=dict)  # extension -> file count
+    risk_score: int = 0
+    grade: str = "?"
+    findings: list[CodeFinding] = Field(default_factory=list)
+    summary: dict[str, int] = Field(default_factory=dict)     # severity -> count
+    owasp: list[OwaspItem] = Field(default_factory=list)
+    error: Optional[str] = None
+
+
 # --- Host-log / Sigma pipeline (separate modality from URL scanning) ----------
 class HostDetection(BaseModel):
     id: str
