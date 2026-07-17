@@ -45,6 +45,22 @@ TECHNIQUES: dict[str, MitreTechnique] = {
                        url="https://attack.mitre.org/techniques/T1046/"),
         MitreTechnique(id="T1083", name="File and Directory Discovery", tactic="Discovery",
                        url="https://attack.mitre.org/techniques/T1083/"),
+        MitreTechnique(id="T1657", name="Financial Theft", tactic="Impact",
+                       url="https://attack.mitre.org/techniques/T1657/"),
+        MitreTechnique(id="T1078", name="Valid Accounts", tactic="Defense Evasion",
+                       url="https://attack.mitre.org/techniques/T1078/"),
+        MitreTechnique(id="T1550", name="Use Alternate Authentication Material", tactic="Lateral Movement",
+                       url="https://attack.mitre.org/techniques/T1550/"),
+        MitreTechnique(id="T1589", name="Gather Victim Identity Information", tactic="Reconnaissance",
+                       url="https://attack.mitre.org/techniques/T1589/"),
+        MitreTechnique(id="T1195", name="Supply Chain Compromise", tactic="Initial Access",
+                       url="https://attack.mitre.org/techniques/T1195/"),
+        MitreTechnique(id="T1199", name="Trusted Relationship", tactic="Initial Access",
+                       url="https://attack.mitre.org/techniques/T1199/"),
+        MitreTechnique(id="T1552", name="Unsecured Credentials", tactic="Credential Access",
+                       url="https://attack.mitre.org/techniques/T1552/"),
+        MitreTechnique(id="T1110", name="Brute Force", tactic="Credential Access",
+                       url="https://attack.mitre.org/techniques/T1110/"),
     ]
 }
 

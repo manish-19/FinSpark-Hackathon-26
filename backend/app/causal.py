@@ -110,6 +110,24 @@ GOAL_RULES: list[GoalRule] = [
         intervention="Strip version/tech headers and tighten Referrer/Permissions policy.",
     ),
     GoalRule(
+        goal_id="goal-fund-movement",
+        goal_label="Unauthorized Fund Movement",
+        goal_detail="An attacker reaches a business-critical money flow (transfer/payout).",
+        # a reachable money endpoint, or an auth/session weakness on a site that exposes one,
+        # or a proven code-exec that reaches the payment backend.
+        triggers=["bizflow-money-open", "jwt-alg-none", "jwt-weak-cookie",
+                  "bizflow-money-present", "active-noauth", "api-noauth", "cve-confirmed-",
+                  "active-userenum", "active-bruteforce", "bizflow-login-surface"],
+        condition_id="cond-money-reachable",
+        condition_label="A fund-movement path is reachable by an unauthenticated/forged actor",
+        mechanism_obs_to_cond="A money-movement endpoint answers without valid credentials, or a "
+                              "forgeable session/JWT lets an attacker assume an authenticated user.",
+        mechanism_cond_to_goal="With that access the attacker invokes transfer/payout APIs and "
+                               "moves funds — direct financial theft.",
+        intervention="Enforce authentication + per-object authorization and signed, verified "
+                     "sessions on every fund-movement endpoint; add transaction anomaly monitoring.",
+    ),
+    GoalRule(
         goal_id="goal-ransomware",
         goal_label="Ransomware Deployment",
         goal_detail="Attacker gains code execution on the host and encrypts data for extortion.",

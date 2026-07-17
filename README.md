@@ -14,7 +14,31 @@ with a formal (UNSAT) proof that it eliminates the goal.
 
 This is the differentiator vs. LLM red-teaming tools (PyRIT, RedAGPT, Mindgard):
 they *run prompts and see what sticks*. CausalRed produces **provable attack
-chains** and **verified mitigations**.
+chains** and **verified mitigations** — across both **runtime** (a live URL) and
+**code** (a GitHub repo or upload).
+
+### Capabilities at a glance
+
+- **Prove business impact** — locates fund-movement endpoints and Z3-answers
+  *“can an attacker reach money transfer?”* with a proof, then proves the fix.
+- **Runtime scanning** — passive recon + authorized active exploit probes
+  (XSS, SQLi, traversal, CORS, sensitive files) with formal verification.
+- **Authorized auth testing** — active **username enumeration** (CWE-204) and a
+  non-destructive **brute-force protection test** (CWE-307) — no credential cracking.
+- **Code audit (SAST)** — scan a repo/upload for AWS · database · JWT-signing ·
+  Azure · Google · payment-gateway secrets (each with an *exploit-impact* line),
+  plus injection, weak crypto, IaC and dependency risks — CWE + OWASP mapped.
+- **Threat intelligence** — CVE correlation, CISA-KEV / ransomware linkage,
+  OWASP Top 10 (web + API), MITRE ATT&CK, and a live threat-feed ticker.
+- **Third-party / supply-chain risk** — fingerprints Razorpay, Stripe, AWS, Azure,
+  Salesforce, Zoho, Cloudflare and maps each to its risk chain.
+- **Host-log detection** — a separate Sysmon-log modality (Sigma + IOC → Z3-proven
+  escalation chain) for mimikatz / pwdump / getmail / mapiget.
+- **Built for banking** — findings roll up to auditable, compliance-aligned
+  (OWASP · MITRE · CWE · CISA-KEV) evidence, not just a score.
+
+> All intrusive checks are **authorization-gated, non-destructive, and rate-limited**.
+> No credential cracking, no DoS, no detection-evasion.
 
 ---
 
@@ -28,10 +52,14 @@ can be swapped in without touching the API.
 | --- | --- | --- |
 | **Passive scanner** | ✅ real | Live HTTP + TLS handshake + security-header / cookie analysis (`app/scanner.py`) |
 | **Active scanner** | ✅ real | Intrusive, authorized-only exploit probes: reflected-XSS, error-based SQLi, path-traversal, open-redirect, CORS, HTTP-methods, sensitive-file (`app/active_scan.py`) |
+| **Username enumeration** | ✅ real | Authorized-only active check: differential analysis (status/length/message/timing) on login·register·forgot-password to confirm account enumeration — CWE-204, T1589, non-destructive (`app/login_enum.py`) |
+| **Brute-force protection test** | ✅ real | Authorized-only: sends ≤8 wrong logins to a *non-existent* account and checks for rate-limit/lockout/backoff/CAPTCHA — flags missing protection (CWE-307, T1110). Does **not** crack credentials (`app/bruteforce.py`) |
 | **Network scanner** | ✅ real | Authorized-only, bounded async TCP connect scan (nmap-style) of top ports + exposed-service findings (`app/netscan.py`) |
 | **CVE verification arsenal** | ✅ real | Authorized-only, non-destructive probes that *confirm* correlated CVEs (e.g. Apache path-traversal) — not weaponized exploits (`app/cve_probe.py`) |
 | **AI-exposure checks** | ✅ real | 12 passive data-governance checks: which AI crawlers (GPTBot/ClaudeBot/…) can ingest the site, robots/llms.txt policy, scrapeable PII, leaked paths (`app/aiexposure.py`) |
-| **Code audit (SAST)** | ✅ real | Static analysis of a GitHub repo or uploaded archive: secrets (pattern+entropy), injection, weak crypto, deserialization, IaC & dependency risks — CWE + OWASP mapped, read in memory, never executed (`app/codescan.py`, `app/codesource.py`) |
+| **Code audit (SAST)** | ✅ real | Static analysis of a GitHub repo or uploaded archive: secrets (AWS/DB/JWT-signing/Azure/payment keys with exploit-impact), injection, weak crypto, deserialization, IaC & dependency risks — CWE + OWASP mapped, read in memory, never executed (`app/codescan.py`, `app/codesource.py`) |
+| **Business-impact reachability** | ✅ real | Locates fund-movement endpoints + JWT/session weaknesses and Z3-proves *“can an attacker reach money transfer?”* as a causal goal with a proven mitigation (`app/bizflow.py`) |
+| **Third-party vendor risk** | ✅ real | Fingerprints integrations (Razorpay, Stripe, AWS, Azure, Salesforce, Zoho…) → supply-chain risk, misconfig classes & CVEs (`app/vendors.py`) |
 | **CVE correlation** | ✅ real | Version-aware detected/potential CVEs from fingerprints (`app/cve.py`) |
 | **CISA KEV / ransomware linkage** | ✅ real | Flags correlated CVEs that are actively exploited / tied to ransomware campaigns (`app/kev.py`) |
 | **Host-log detection (Sigma + Z3)** | ✅ real | Separate modality: uploaded Sysmon logs → mimikatz/pwdump/getmail detections → Z3-proven host escalation chain (`app/hostlog.py`, `POST /api/hostscan`) |

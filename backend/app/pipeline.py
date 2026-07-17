@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 import asyncio
 
 from . import (
-    active_scan, aiexposure, alerts, apis, causal, cve, cve_probe, explain, kev,
-    mitre, netscan, owasp, scanner, verify,
+    active_scan, aiexposure, alerts, apis, bizflow, bruteforce, causal, cve, cve_probe,
+    explain, kev, login_enum, mitre, netscan, owasp, scanner, vendors, verify,
 )
 from .models import ScanResult
 from .neural import scorer
@@ -22,16 +22,23 @@ async def assess(scan: ScanResult, authorized: bool = False) -> ScanResult:
     """
     run_active = scan.mode == "active" and authorized
 
-    # site scan + API discovery + AI-exposure (all passive) run concurrently;
-    # active suite & network scan are appended only when authorized.
-    tasks = [scanner.run_scan(scan.url), apis.discover(scan.url), aiexposure.evaluate(scan.url)]
+    # passive engines run concurrently; active suite & network scan appended when authorized.
+    tasks = [
+        scanner.run_scan(scan.url), apis.discover(scan.url), aiexposure.evaluate(scan.url),
+        bizflow.analyze(scan.url),
+    ]
     if run_active:
         tasks.append(active_scan.run_active(scan.url))
         tasks.append(netscan.scan(scan.url))
+        tasks.append(login_enum.run(scan.url))
+        tasks.append(bruteforce.run(scan.url))
     results = await asyncio.gather(*tasks)
     raw, discovered, (ai_checks, ai_findings) = results[0], results[1], results[2]
-    probes = results[3] if run_active else []
-    net = results[4] if run_active else {"open": [], "findings": []}
+    biz_findings = results[3]
+    probes = results[4] if run_active else []
+    net = results[5] if run_active else {"open": [], "findings": []}
+    enum_probes, _ = results[6] if run_active else ([], [])
+    bf_probes, _ = results[7] if run_active else ([], [])
 
     scan.reachable = raw.get("reachable", False)
 
@@ -53,9 +60,16 @@ async def assess(scan: ScanResult, authorized: bool = False) -> ScanResult:
     scan.ai_exposure = ai_checks
     scan.findings.extend(ai_findings)
 
-    # active-probe confirmations become first-class findings too
-    scan.active_probes = probes
-    for pr in probes:
+    # business-impact (fund-movement reachability) findings feed the causal goal
+    scan.findings.extend(biz_findings)
+
+    # third-party / supply-chain vendor risk (passive)
+    scan.vendors, vendor_findings = await vendors.detect(scan.url, meta.get("headers"))
+    scan.findings.extend(vendor_findings)
+
+    # active-probe confirmations (incl. username enumeration + brute-force test) → findings
+    scan.active_probes = probes + enum_probes + bf_probes
+    for pr in scan.active_probes:
         scan.findings.extend(pr.findings)
 
     # network scan (open ports / exposed services) — active+authorized only

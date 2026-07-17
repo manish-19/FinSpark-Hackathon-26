@@ -116,6 +116,16 @@ class AiCheck(BaseModel):
     detail: str = ""
 
 
+class VendorRisk(BaseModel):
+    """A detected third-party vendor/integration and its supply-chain risk."""
+    name: str
+    category: str                            # Payment / Cloud / CRM / CDN / ...
+    detected_via: str                        # header / body / cookie / CSP
+    risk: Severity = Severity.low
+    notes: str = ""                          # misconfig / secret / compliance guidance
+    cves: list[str] = Field(default_factory=list)
+
+
 class ApiEndpoint(BaseModel):
     path: str
     url: str
@@ -168,6 +178,7 @@ class ScanResult(BaseModel):
     cves: list[Cve] = Field(default_factory=list)
     apis: list[ApiEndpoint] = Field(default_factory=list)
     ai_exposure: list[AiCheck] = Field(default_factory=list)  # AI-crawler exposure checks
+    vendors: list[VendorRisk] = Field(default_factory=list)   # third-party supply-chain risk
     active_probes: list[ActiveProbe] = Field(default_factory=list)
     active_note: str = ""                    # authorization / mode status message
     network: list[dict] = Field(default_factory=list)  # open ports (active+authorized only)
@@ -201,6 +212,7 @@ class CodeFinding(BaseModel):
     snippet: str
     remediation: str
     confidence: Literal["high", "medium", "low"] = "medium"
+    exploit_impact: str = ""                  # what an attacker does with this (esp. secrets)
 
 
 class CodeScanResult(BaseModel):

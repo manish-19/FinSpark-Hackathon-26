@@ -19,6 +19,9 @@ function FindingRow({ f }) {
             {f.snippet}
           </pre>
         )}
+        {f.exploit_impact && (
+          <div className="text-sm text-crimson-soft mt-1.5">⚔ Exploit impact: {f.exploit_impact}</div>
+        )}
         <div className="text-sm text-lime/70 mt-1.5">↳ {f.remediation}</div>
       </div>
       <div className="flex flex-col items-end gap-1.5">

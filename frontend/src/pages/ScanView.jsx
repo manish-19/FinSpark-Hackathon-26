@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import CausalGraph from "../components/CausalGraph.jsx";
 import ThreatTicker from "../components/ThreatTicker.jsx";
-import { OwaspGrid, CvePanel, ApiInventory, ActiveProbes, NetworkPorts, AiExposure } from "../components/Report.jsx";
+import { OwaspGrid, CvePanel, ApiInventory, ActiveProbes, NetworkPorts, AiExposure, VendorRisk } from "../components/Report.jsx";
 import { RiskGauge, SectionTitle, SeverityBadge, Stat } from "../components/ui.jsx";
 
 const STAGES = [
@@ -333,6 +333,18 @@ export default function ScanView() {
         />
         <CvePanel cves={scan.cves} />
       </div>
+
+      {/* Third-party / supply-chain vendor risk */}
+      {scan.vendors?.length > 0 && (
+        <div>
+          <SectionTitle
+            kicker="supply chain"
+            title="Third-Party Vendor Risk"
+            right={<span className="text-xs font-mono text-mute">{scan.vendors.length} detected</span>}
+          />
+          <VendorRisk vendors={scan.vendors} />
+        </div>
+      )}
 
       {/* AI-crawler exposure */}
       {scan.ai_exposure?.length > 0 && (

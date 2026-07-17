@@ -217,6 +217,40 @@ export function AiExposure({ checks }) {
   );
 }
 
+/* ---------------- Third-party / supply-chain vendors ---------------- */
+const RISK_COLOR = { critical: "#ff2d55", high: "#ff7a45", medium: "#ffb020", low: "#00e5ff", info: "#8a8aa8" };
+
+export function VendorRisk({ vendors }) {
+  if (!vendors?.length) return null;
+  return (
+    <div className="space-y-2">
+      {vendors.map((v) => {
+        const c = RISK_COLOR[v.risk] || "#8a8aa8";
+        return (
+          <div key={v.name} className="card p-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="chip" style={{ color: c, borderColor: `${c}55`, background: `${c}14` }}>
+                {v.risk}
+              </span>
+              <span className="font-display font-600 text-ink">{v.name}</span>
+              <span className="text-xs font-mono text-mute">{v.category}</span>
+              <span className="text-[10px] font-mono text-mute ml-auto">via {v.detected_via}</span>
+            </div>
+            {v.notes && <div className="text-sm text-mute mt-1.5">{v.notes}</div>}
+            {v.cves?.length > 0 && (
+              <div className="flex gap-1.5 mt-1.5">
+                {v.cves.map((id) => (
+                  <span key={id} className="chip border-crimson/40 text-crimson-soft text-[10px]">{id}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------------- Network exposure (open ports) ---------------- */
 const RISKY = new Set([
   "telnet", "smb", "rdp", "mysql", "postgres", "mssql", "oracle", "mongodb",

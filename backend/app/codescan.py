@@ -27,18 +27,45 @@ MAX_PER_RULE_FILE = 15
 # --------------------------------------------------------------------------- #
 #  Secret detection
 # --------------------------------------------------------------------------- #
-SECRET_PATTERNS: list[tuple[str, re.Pattern, Severity]] = [
-    ("AWS access key id", re.compile(r"AKIA[0-9A-Z]{16}"), Severity.critical),
+# (name, pattern, severity, exploit_impact) — impact makes the "prove exploitability" explicit.
+SECRET_PATTERNS: list[tuple[str, re.Pattern, Severity, str]] = [
+    ("AWS access key id", re.compile(r"AKIA[0-9A-Z]{16}"), Severity.critical,
+     "Authenticate to the AWS account → read/exfiltrate S3, spin up resources, pivot."),
     ("AWS secret access key",
-     re.compile(r"(?i)aws_secret_access_key\s*[:=]\s*[\"']?([A-Za-z0-9/+=]{40})"), Severity.critical),
-    ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}"), Severity.critical),
-    ("Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}"), Severity.high),
-    ("Slack token", re.compile(r"xox[baprs]-[0-9A-Za-z-]{10,}"), Severity.high),
-    ("Stripe secret key", re.compile(r"sk_live_[0-9a-zA-Z]{24,}"), Severity.critical),
+     re.compile(r"(?i)aws_secret_access_key\s*[:=]\s*[\"']?([A-Za-z0-9/+=]{40})"), Severity.critical,
+     "Full programmatic AWS access when paired with the key id → account takeover."),
+    ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}"), Severity.critical,
+     "Read/write source, CI secrets and releases → supply-chain compromise."),
+    ("Google API key", re.compile(r"AIza[0-9A-Za-z_\-]{35}"), Severity.high,
+     "Call Google/Maps/GCP APIs on the org's bill; may unlock further GCP access."),
+    ("GCP service account key", re.compile(r'"type"\s*:\s*"service_account"'), Severity.critical,
+     "Impersonate a GCP service account → access cloud resources & data."),
+    ("Slack token", re.compile(r"xox[baprs]-[0-9A-Za-z-]{10,}"), Severity.high,
+     "Read internal channels/files and post as the workspace."),
+    ("Stripe secret key", re.compile(r"(?:sk|rk)_live_[0-9a-zA-Z]{24,}"), Severity.critical,
+     "Move money: create charges/refunds, read customer & payout data."),
+    ("Razorpay key", re.compile(r"rzp_(?:live|test)_[A-Za-z0-9]{10,}"), Severity.critical,
+     "Access the payment gateway → initiate/refund payments, read transactions."),
+    ("Azure storage connection string",
+     re.compile(r"DefaultEndpointsProtocol=https;AccountName=[^;]+;AccountKey=[A-Za-z0-9+/=]{40,}"),
+     Severity.critical, "Full read/write to the Azure storage account → data exfiltration."),
+    ("Database credentials (URI)",
+     re.compile(r"(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp)://[^:@/\s]+:([^@/\s]{3,})@"),
+     Severity.critical, "Direct database access → exfiltrate or tamper with all records."),
+    ("Database password (env)",
+     re.compile(r"(?i)(?:DB_PASSWORD|DATABASE_PASSWORD|MYSQL_PWD|POSTGRES_PASSWORD|MONGO_PASSWORD)"
+                r"\s*[:=]\s*[\"']?([^\"'\s]{4,})"), Severity.high,
+     "Authenticate to the database → read/modify sensitive data."),
+    ("JWT signing secret",
+     re.compile(r"(?i)(?:jwt[_-]?secret|jwt[_-]?key|token[_-]?secret|signing[_-]?key)"
+                r"\s*[:=]\s*[\"']([^\"']{8,})[\"']"), Severity.critical,
+     "Forge arbitrary JWTs → impersonate ANY user / escalate to admin."),
     ("Private key block",
-     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"), Severity.critical),
+     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"), Severity.critical,
+     "Decrypt traffic, sign as the server, or authenticate as the key owner."),
     ("JSON Web Token",
-     re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{6,}"), Severity.medium),
+     re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{6,}"), Severity.medium,
+     "If still valid, replay to access the holder's session."),
 ]
 _GENERIC_SECRET = re.compile(
     r"(?i)(secret|token|api[_-]?key|apikey|password|passwd|access[_-]?key|private[_-]?key)"
@@ -210,7 +237,7 @@ def _snippet(text: str, pos: int) -> str:
 
 def _scan_secrets(path: str, text: str) -> list[CodeFinding]:
     out: list[CodeFinding] = []
-    for name, rx, sev in SECRET_PATTERNS:
+    for name, rx, sev, impact in SECRET_PATTERNS:
         for m in rx.finditer(text):
             out.append(CodeFinding(
                 id=f"secret-{uuid.uuid4().hex[:8]}", rule="secret-pattern",
@@ -218,7 +245,7 @@ def _scan_secrets(path: str, text: str) -> list[CodeFinding]:
                 cwe="CWE-798", owasp="A07", file=path, line=_line_of(text, m.start()),
                 snippet=re.sub(r"(?<=.{6}).", "*", _snippet(text, m.start()))[:200],
                 remediation="Rotate this credential and load it from a secrets manager / env var.",
-                confidence="high"))
+                confidence="high", exploit_impact=impact))
             if len([f for f in out if f.file == path]) > MAX_PER_RULE_FILE:
                 break
     for m in _GENERIC_SECRET.finditer(text):
